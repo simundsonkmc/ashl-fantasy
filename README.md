@@ -9,12 +9,16 @@ A mid-season fantasy pool for one rec hockey team. Each teammate picks two playe
 
 | Stat | Points |
 | --- | --- |
-| Goal | +2 |
+| Game played | +0.5 |
+| Goal (skater) | +2 |
+| Goal (goalie) | +50 |
 | Assist | +1 |
-| Penalty (any length) | -1 |
+| Penalty minute | -0.5 |
 | Goalie win | +2 |
-| Goalie loss | -1 |
-| Goalie shutout | +3 |
+| Goalie loss | 0 |
+| Goalie shutout | +5 |
+
+The live rules come from the Settings tab of the sheet. Change them there and the site follows.
 
 - You can't pick yourself.
 - Each player can be picked 3 times, first come, first served.

@@ -3,23 +3,28 @@
  * Paste this whole file into Extensions > Apps Script, then run setup() once.
  *
  * Tabs it makes:
- *   Roster    one row per teammate. The G to SO columns start at 0 and hold
- *             totals since the fantasy began. Add to them after each game.
- *             PEN is the number of penalties, not minutes.
+ *   Roster    one row per teammate. The columns after Position hold totals
+ *             since the fantasy began. Add to them after each game.
  *   Settings  team name, when picks lock, and points per stat.
  *   Picks     filled in by the website. Delete a row to let someone start over.
  */
-var STATS = ['G', 'A', 'PEN', 'W', 'L', 'SO'];
+var STATS = ['GP', 'G', 'A', 'PIM', 'W', 'L', 'SO'];
+
+// Scoring is read from the Settings tab, so rules can change there without touching this script.
+// Each rule: what the site calls it, points, the Roster column it counts, and who it applies to (blank for everyone).
 var SETTINGS = [
-  ['Team name', 'Our team'],
-  ['Picks lock at', ''],
-  ['Most times a player can be picked', 3],
-  ['Goal', 2],
-  ['Assist', 1],
-  ['Penalty', -1],
-  ['Goalie win', 2],
-  ['Goalie loss', -1],
-  ['Goalie shutout', 3]
+  ['Team name', 'Our team', '', ''],
+  ['Picks lock at', '', '', ''],
+  ['Most times a player can be picked', 3, '', ''],
+  ['Scoring', 'Points', 'Roster column', 'Applies to'],
+  ['Game played', 0.5, 'GP', ''],
+  ['Goal', 2, 'G', 'Skater'],
+  ['Goalie goal', 50, 'G', 'Goalie'],
+  ['Assist', 1, 'A', ''],
+  ['Penalty minute', -0.5, 'PIM', ''],
+  ['Goalie win', 2, 'W', 'Goalie'],
+  ['Goalie loss', 0, 'L', 'Goalie'],
+  ['Goalie shutout', 5, 'SO', 'Goalie']
 ];
 
 function onOpen() {
@@ -32,7 +37,7 @@ function onOpen() {
 /** When the stats last changed, however they were edited (by hand or through a connector). */
 function updated_(players) {
   var props = PropertiesService.getDocumentProperties();
-  var now = JSON.stringify(players.map(function (p) { return STATS.map(function (s) { return p[s]; }); }));
+  var now = JSON.stringify(players.map(function (p) { return p.stats; }));
   if (props.getProperty('stats') !== now) {
     props.setProperty('stats', now);
     props.setProperty('updated', new Date().toISOString());
@@ -46,10 +51,10 @@ function setup() {
   if (!ss.getSheetByName('Roster')) {
     var r = ss.insertSheet('Roster');
     r.getRange('A:C').setNumberFormat('@');
-    r.appendRow(['Name', 'Number', 'Position (F, D or G)'].concat(STATS));
+    r.appendRow(['Name', 'Number', 'Position (Skater or Goalie)'].concat(STATS));
     r.setFrozenRows(1);
     r.setFrozenColumns(1);
-    r.getRange('A1:I1').setFontWeight('bold');
+    r.getRange('1:1').setFontWeight('bold');
   }
   if (!ss.getSheetByName('Settings')) {
     var s = ss.insertSheet('Settings');
@@ -72,10 +77,12 @@ function setup() {
 function resetStats() {
   var ui = SpreadsheetApp.getUi();
   var ok = ui.alert('Reset all stats to 0?',
-    'Every goal, assist, penalty and goalie result in the Roster tab becomes 0. Picks stay as they are.', ui.ButtonSet.OK_CANCEL);
+    'Every stat in the Roster tab becomes 0. Picks stay as they are.', ui.ButtonSet.OK_CANCEL);
   if (ok !== ui.Button.OK) return;
-  var sh = sheet_('Roster'), n = sh.getLastRow() - 1;
-  if (n > 0) sh.getRange(2, 4, n, 6).setValues(Array.from({ length: n }, function () { return [0, 0, 0, 0, 0, 0]; }));
+  var sh = sheet_('Roster'), n = sh.getLastRow() - 1, c = sh.getLastColumn() - 3;
+  if (n > 0 && c > 0) {
+    sh.getRange(2, 4, n, c).setValues(Array.from({ length: n }, function () { return Array(c).fill(0); }));
+  }
 }
 
 function lockNow() {
@@ -168,21 +175,28 @@ function state_() {
 }
 
 function roster_() {
-  var seen = {};
-  return sheet_('Roster').getDataRange().getValues().slice(1).filter(function (r) {
+  var seen = {}, rows = sheet_('Roster').getDataRange().getValues();
+  var stats = rows[0].map(function (h) { return String(h).trim(); });
+  return rows.slice(1).filter(function (r) {
     var n = String(r[0]).trim();
     if (!n || seen['_' + n]) return false;
     return (seen['_' + n] = true);
   }).map(function (r) {
-    var p = { name: String(r[0]).trim(), number: String(r[1]).trim(), pos: String(r[2]).trim().charAt(0).toUpperCase() || 'F' };
-    STATS.forEach(function (s, i) { p[s] = Number(r[3 + i]) || 0; });
+    var p = { name: String(r[0]).trim(), number: String(r[1]).trim(), pos: String(r[2]).trim().charAt(0).toUpperCase() || 'S', stats: {} };
+    for (var i = 3; i < stats.length; i++) if (stats[i]) p.stats[stats[i]] = Number(r[i]) || 0;
     return p;
   });
 }
 
 function settings_() {
-  var v = {};
-  sheet_('Settings').getDataRange().getValues().forEach(function (r) { v[String(r[0]).trim()] = r[1]; });
+  var v = {}, scoring = [];
+  sheet_('Settings').getDataRange().getValues().forEach(function (r) {
+    v[String(r[0]).trim()] = r[1];
+    if (String(r[2] || '').trim() && r[1] !== '' && !isNaN(Number(r[1]))) {
+      scoring.push({ label: String(r[0]).trim(), points: Number(r[1]), stat: String(r[2]).trim(),
+        who: String(r[3] || '').trim().charAt(0).toUpperCase() });
+    }
+  });
   // Read as shown and use the sheet's own time zone, because the script can be set to a different one.
   var shown = '';
   sheet_('Settings').getDataRange().getDisplayValues().forEach(function (r) {
@@ -192,15 +206,11 @@ function settings_() {
     throw say_('In the Settings tab, write "Picks lock at" like this: 2027-01-04 8:00 PM');
   }
   var at = shown ? Utilities.parseDate(shown.toUpperCase(), zone_(), STAMP) : null;
-  var pts = function (label, usual) { return v[label] === '' || isNaN(Number(v[label])) ? usual : Number(v[label]); };
   return {
     team: String(v['Team name'] || 'Our team'),
     lockAt: at,
-    maxPicks: pts('Most times a player can be picked', 3),
-    scoring: {
-      G: pts('Goal', 2), A: pts('Assist', 1), PEN: pts('Penalty', -1),
-      W: pts('Goalie win', 2), L: pts('Goalie loss', -1), SO: pts('Goalie shutout', 3)
-    }
+    maxPicks: Number(v['Most times a player can be picked']) || 3,
+    scoring: scoring
   };
 }
 

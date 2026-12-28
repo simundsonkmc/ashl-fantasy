@@ -74,7 +74,7 @@ select,input{width:100%;height:50px;border:2px solid var(--soft);border-radius:6
 .pl[aria-disabled=true]{opacity:.5;cursor:not-allowed}
 
 .stand{list-style:none;margin:0;padding:0;border-top:3px solid var(--red)}
-.stand li{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,2fr) 72px;gap:4px 16px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.stand li{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,2fr) 96px;gap:4px 16px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
 .rank{font:800 30px/1 var(--head);color:var(--soft)}
 .who{font-size:19px;font-weight:700;overflow-wrap:anywhere}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px}
@@ -87,18 +87,19 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:10px 6px;text-align:right;border-bottom:1px solid var(--line)}
 th{font-weight:600;color:var(--soft)}th:first-child,td:first-child{text-align:left}
 td:first-child{font-weight:600;overflow-wrap:anywhere}td:last-child{font:800 24px/1 var(--head)}
-.pts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px 28px;margin:0}
+.pts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 28px;margin:0}
 .pts div{display:flex;flex-direction:column-reverse;border-top:3px solid var(--line);padding-top:10px}
 .pts dd{margin:0;font:900 46px/1 var(--head)}.pts .neg dd{color:var(--red)}
 .pts dt{font-weight:600}
 .notes{margin-top:20px;max-width:66ch;color:var(--soft)}
 .names{max-width:80ch}.names+.names{margin-top:10px}
 @media(max-width:760px){
+.pts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hero .in{grid-template-columns:minmax(0,1fr);gap:0}
 #team{margin-bottom:12px}.copy{padding-bottom:20px}
 .rail{max-width:400px;width:100%;margin:auto}
 form{grid-template-columns:minmax(0,1fr)}
-.stand li{grid-template-columns:34px minmax(0,1fr) 62px}
+.stand li{grid-template-columns:34px minmax(0,1fr) 84px}
 .two{grid-column:2;grid-row:2;grid-template-columns:1fr}
 .tot{grid-column:3;grid-row:1/3}}
 @media(max-width:480px){.roster{grid-template-columns:1fr}th,td{padding-inline:4px}table{font-size:15px}}
@@ -137,7 +138,7 @@ form{grid-template-columns:minmax(0,1fr)}
 </div></section>
 
 <section id="rules" hidden><h2>How scoring works</h2><dl class="pts" id="pts"></dl>
-<p class="notes">Your score is your two players added together. A penalty costs the same whether it's two minutes or ten. A shutout win earns both the win and the shutout points. Everyone starts at zero, and only games from here on count.</p>
+<p class="notes">Your score is your two players added together. Every penalty minute counts, so a two-minute minor costs twice the number above. A shutout win earns both the win and the shutout points. A goalie who scores gets the goalie goal points instead of the usual goal points. Everyone starts at zero, and only games from here on count.</p>
 <p class="notes" id="cap"></p></section>
 </div></main>
 
@@ -157,12 +158,16 @@ const store = {
 };
 let S = null, picks = [], timer;
 
+/* The live site reads its rules from the sheet. These match it, for the preview and for an older copy of the script. */
+const RULES = [['Game played', .5, 'GP', ''], ['Goal', 2, 'G', 'S'], ['Goalie goal', 50, 'G', 'G'], ['Assist', 1, 'A', ''], ['Penalty minute', -.5, 'PIM', ''],
+  ['Goalie win', 2, 'W', 'G'], ['Goalie loss', 0, 'L', 'G'], ['Goalie shutout', 5, 'SO', 'G']].map(([label, points, stat, who]) => ({ label, points, stat, who }));
+
 /* ---------- Preview data, used only while API is empty ---------- */
-const P = (name, number, pos, G, A, PEN, W = 0, L = 0, SO = 0) => ({ name, number, pos, G, A, PEN, W, L, SO });
+const P = (name, number, pos, G, A, PIM, W = 0, L = 0, SO = 0) => ({ name, number, pos, stats: { GP: 8, G, A, PIM, W, L, SO } });
 const demo = {
   team: 'Our team', locked: false, maxPicks: 3,
   lockAt: (() => { const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(20, 0, 0, 0); return d.toISOString(); })(),
-  scoring: { G: 2, A: 1, PEN: -1, W: 2, L: -1, SO: 3 }, updated: new Date().toISOString(),
+  scoring: RULES, updated: new Date().toISOString(),
   players: [P('Alex Tremblay', '9', 'F', 7, 4, 2), P('Jordan Pike', '17', 'F', 5, 8, 4), P('Sam Okafor', '22', 'F', 4, 3, 0),
     P('Chris Lund', '88', 'F', 3, 6, 10), P('Pat Montgomery-Reid', '', 'S', 2, 2, 2), P('Devon Singh', '71', 'F', 6, 1, 6),
     P('Robin Hale', '4', 'D', 1, 7, 4), P('Casey Wren', '27', 'D', 2, 4, 12), P('Morgan Diaz', '55', 'D', 0, 5, 2),
@@ -190,7 +195,8 @@ async function call(body) {
 }
 
 /* ---------- Drawing ---------- */
-const score = p => p ? Object.keys(S.scoring).reduce((t, k) => t + (p[k] || 0) * S.scoring[k], 0) : 0;
+const side = p => p.pos === 'G' ? 'G' : 'S';
+const score = p => p ? S.scoring.reduce((t, r) => t + (!r.who || r.who === side(p) ? (p.stats[r.stat] || 0) * r.points : 0), 0) : 0;
 const find = n => S.players.find(p => p.name === n);
 const last = n => n.trim().split(/\s+/).pop();
 
@@ -252,7 +258,7 @@ function drawLocked() {
   const rows = S.entries.map(e => ({ ...e, pts: e.picks.map(n => score(find(n))) })).map(e => ({ ...e, total: e.pts[0] + e.pts[1] }))
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   rows.forEach(r => { r.rank = 1 + rows.filter(o => o.total > r.total).length; });
-  const top = rows.filter(r => r.rank === 1), played = S.players.some(p => Object.keys(S.scoring).some(k => p[k]));
+  const top = rows.filter(r => r.rank === 1), played = S.players.some(p => Object.values(p.stats).some(Boolean));
   const count = n => S.entries.filter(e => e.picks.includes(n)).length;
   let show, cap;
   if (played && top.length === 1) {
@@ -271,22 +277,20 @@ function drawLocked() {
   const no = S.players.filter(p => !S.entered.includes(p.name)).map(p => p.name);
   $('none').textContent = no.length ? 'Didn\'t pick: ' + no.join(', ') : '';
   const table = (list, cols) => '<thead><tr><th>Player</th>' + cols.map(c => `<th>${c}</th>`).join('') + '<th>Points</th></tr></thead><tbody>' +
-    [...list].sort((a, b) => score(b) - score(a)).map(p => `<tr><td>${esc(p.name)}</td>${cols.map(c => `<td>${num(p[c])}</td>`).join('')}<td>${num(score(p))}</td></tr>`).join('') + '</tbody>';
-  $('sk').innerHTML = table(S.players.filter(p => p.pos !== 'G'), ['G', 'A', 'PEN']);
-  $('go').innerHTML = table(S.players.filter(p => p.pos === 'G'), ['W', 'L', 'SO', 'G', 'A', 'PEN']);
+    [...list].sort((a, b) => score(b) - score(a)).map(p => `<tr><td>${esc(p.name)}</td>${cols.map(c => `<td>${num(p.stats[c] || 0)}</td>`).join('')}<td>${num(score(p))}</td></tr>`).join('') + '</tbody>';
+  $('sk').innerHTML = table(S.players.filter(p => p.pos !== 'G'), ['GP', 'G', 'A', 'PIM']);
+  $('go').innerHTML = table(S.players.filter(p => p.pos === 'G'), ['GP', 'W', 'L', 'SO', 'G', 'A', 'PIM']);
 }
 
 function draw(state) {
-  S = state;
+  S = Array.isArray(state.scoring) ? state : { ...state, scoring: RULES, players: state.players.map(p => ({ ...p, stats: {} })) };
   $('team').textContent = S.team === 'Our team' ? 'Mid-season fantasy' : S.team + ' mid-season fantasy';
   document.title = S.team === 'Our team' ? 'Team fantasy' : S.team + ' fantasy';
   for (const id of ['open', 'in']) $(id).hidden = S.locked;
   for (const id of ['stand', 'players']) $(id).hidden = !S.locked;
   $('rules').hidden = false;
   $('cap').textContent = `You can't pick yourself. Each player can be picked ${S.maxPicks} times, first come, first served.`;
-  const s = S.scoring;
-  $('pts').innerHTML = [['Goal', s.G], ['Assist', s.A], ['Penalty', s.PEN], ['Goalie win', s.W], ['Goalie loss', s.L], ['Goalie shutout', s.SO]]
-    .map(([k, v]) => `<div class="${v < 0 ? 'neg' : ''}"><dt>${k}</dt><dd>${v > 0 ? '+' : ''}${num(v)}</dd></div>`).join('');
+  $('pts').innerHTML = S.scoring.map(({ label, points: v }) => `<div class="${v < 0 ? 'neg' : ''}"><dt>${esc(label)}</dt><dd>${v > 0 ? '+' : ''}${num(v)}</dd></div>`).join('');
   S.locked ? drawLocked() : drawOpen();
   clearTimeout(timer);
   const left = S.lockAt ? new Date(S.lockAt) - Date.now() : 0;
