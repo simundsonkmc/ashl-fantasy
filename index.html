@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Team fantasy</title>
-<meta name="claude:search" content="A mid-season fantasy pool for one rec hockey team. Each teammate picks two players from their own roster, and the page shows the picks on hockey jerseys, then live standings, player points and the scoring rules. White ice and team maroon. Also a hockey pool, office pool or draft tracker.">
+<meta name="claude:search" content="A mid-season fantasy pool for one rec hockey team. Each teammate picks one player from each bucket of their own roster, and the page shows the picks on hockey jerseys, then live standings, player points and the scoring rules. White ice and team maroon. Also a hockey pool, office pool or draft tracker.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap">
 <style>
@@ -38,7 +38,7 @@ main :focus-visible{outline-color:var(--red)}
 #team{font-family:var(--head);font-weight:800;font-size:24px;margin-bottom:22px}
 #sub{margin-top:14px;font-size:18px;max-width:34em}
 .copy{padding-bottom:26px}
-.rail{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;position:relative;align-self:end;padding-bottom:18px}
+.rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:4px 14px;position:relative;align-self:end;padding-bottom:18px}
 .rail::before{content:"";position:absolute;top:9px;left:-12px;right:-12px;height:7px;border-radius:4px;background:#4b2631}
 .slot{position:relative;border:0;background:none;padding:0;color:inherit;text-align:center;display:block;width:100%}
 .slot svg{display:block;width:100%;max-width:250px;margin:auto;overflow:visible}
@@ -63,6 +63,7 @@ select,input{width:100%;height:50px;border:2px solid var(--soft);border-radius:6
 .go{min-height:54px;border:0;border-radius:6px;background:var(--btn);color:#fff;font-weight:700;font-size:18px;padding:0 24px;width:100%}
 .go:hover{background:#5c0c23}.go[disabled]{opacity:.6;cursor:wait}
 #msg{font-weight:600;min-height:24px}#msg.bad{color:var(--red)}
+h3{font:800 24px/1.1 var(--head);margin:22px 0 10px}h2+div>h3:first-child{margin-top:0}
 .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px}
 .pl{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;min-height:56px;padding:4px 12px;border:2px solid var(--line);border-radius:6px;background:none;text-align:left;font-weight:600;overflow-wrap:anywhere}
 .pl b{font:800 30px/1 var(--head);color:var(--red);text-align:center}
@@ -77,7 +78,7 @@ select,input{width:100%;height:50px;border:2px solid var(--soft);border-radius:6
 .stand li{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,2fr) 96px;gap:4px 16px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
 .rank{font:800 30px/1 var(--head);color:var(--soft)}
 .who{font-size:19px;font-weight:700;overflow-wrap:anywhere}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:2px 20px}
 .two span{overflow-wrap:anywhere}.two b{margin-left:4px}
 .tot{font:900 42px/1 var(--head);text-align:right}
 .first{background:var(--panel)}.first .rank,.first .tot{color:var(--red)}
@@ -117,8 +118,8 @@ form{grid-template-columns:minmax(0,1fr)}
 <main><div class="in">
 <form id="open" hidden novalidate>
 <div>
-<h2 id="roster-h">Roster</h2>
-<div class="roster" id="roster" role="group" aria-labelledby="roster-h"></div>
+<h2>Roster</h2>
+<div id="roster"></div>
 </div>
 <div class="side">
 <div><label for="me">Your name</label><select id="me"></select></div>
@@ -138,7 +139,7 @@ form{grid-template-columns:minmax(0,1fr)}
 </div></section>
 
 <section id="rules" hidden><h2>How scoring works</h2><dl class="pts" id="pts"></dl>
-<p class="notes">Your score is your two players added together. Every penalty minute counts, so a two-minute minor costs twice the number above. A shutout win earns both the win and the shutout points. A goalie who scores gets the goalie goal points instead of the usual goal points. Everyone starts at zero, and only games from here on count.</p>
+<p class="notes">Your score is your players added together. Every penalty minute counts, so a two-minute minor costs twice the number above. A shutout win earns both the win and the shutout points. A goalie who scores gets the goalie goal points instead of the usual goal points. Everyone starts at zero, and only games from here on count.</p>
 <p class="notes" id="cap"></p></section>
 </div></main>
 
@@ -156,25 +157,26 @@ const store = {
   get() { try { return JSON.parse(localStorage.getItem('team-fantasy')) || {}; } catch { return {}; } },
   set(v) { try { localStorage.setItem('team-fantasy', JSON.stringify(v)); } catch {} }
 };
-let S = null, picks = [], timer;
+let S = null, picks = {}, timer; /* picks: bucket name to player name */
 
-/* The live site reads its rules from the sheet. These match it, for the preview and for an older copy of the script. */
+/* The live site reads its rules from the sheet. These match it, for the preview and until the script has buckets. */
 const RULES = [['Game played', .5, 'GP', ''], ['Goal', 2, 'G', 'S'], ['Goalie goal', 50, 'G', 'G'], ['Assist', 1, 'A', ''], ['Penalty minute', -.5, 'PIM', ''],
   ['Goalie win', 2, 'W', 'G'], ['Goalie loss', 0, 'L', 'G'], ['Goalie shutout', 5, 'SO', 'G']].map(([label, points, stat, who]) => ({ label, points, stat, who }));
 
 /* ---------- Preview data, used only while API is empty ---------- */
 const P = (name, number, pos, G, A, PIM, W = 0, L = 0, SO = 0) => ({ name, number, pos, stats: { GP: 8, G, A, PIM, W, L, SO } });
 const demo = {
-  team: 'Our team', locked: false, maxPicks: 3,
+  team: 'Our team', locked: false, maxPicks: 3, buckets: ['1', '2'],
   lockAt: (() => { const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(20, 0, 0, 0); return d.toISOString(); })(),
   scoring: RULES, updated: new Date().toISOString(),
   players: [P('Alex Tremblay', '9', 'F', 7, 4, 2), P('Jordan Pike', '17', 'F', 5, 8, 4), P('Sam Okafor', '22', 'F', 4, 3, 0),
     P('Chris Lund', '88', 'F', 3, 6, 10), P('Pat Montgomery-Reid', '', 'S', 2, 2, 2), P('Devon Singh', '71', 'F', 6, 1, 6),
     P('Robin Hale', '4', 'D', 1, 7, 4), P('Casey Wren', '27', 'D', 2, 4, 12), P('Morgan Diaz', '55', 'D', 0, 5, 2),
-    P('Taylor Voss', '3', 'D', 1, 1, 0), P('Jamie Kerr', '31', 'G', 0, 1, 0, 5, 2, 1)],
-  picked: [['Alex Tremblay', 'Jordan Pike', 'Jamie Kerr'], ['Jordan Pike', 'Alex Tremblay', 'Sam Okafor'], ['Sam Okafor', 'Jamie Kerr', 'Devon Singh'],
-    ['Chris Lund', 'Taylor Voss', 'Casey Wren'], ['Pat Montgomery-Reid', 'Alex Tremblay', 'Robin Hale'], ['Robin Hale', 'Jordan Pike', 'Morgan Diaz'],
-    ['Casey Wren', 'Devon Singh', 'Alex Tremblay'], ['Jamie Kerr', 'Sam Okafor', 'Chris Lund']]
+    P('Taylor Voss', '3', 'D', 1, 1, 0), P('Jamie Kerr', '31', 'G', 0, 1, 0, 5, 2, 1)]
+    .map(p => ({ ...p, bucket: /Trem|Pike|Oka|Singh|Lund/.test(p.name) ? '1' : '2' })),
+  picked: [['Alex Tremblay', 'Jordan Pike', 'Jamie Kerr'], ['Jordan Pike', 'Alex Tremblay', 'Robin Hale'], ['Sam Okafor', 'Devon Singh', 'Jamie Kerr'],
+    ['Chris Lund', 'Sam Okafor', 'Casey Wren'], ['Pat Montgomery-Reid', 'Alex Tremblay', 'Robin Hale'], ['Robin Hale', 'Jordan Pike', 'Morgan Diaz'],
+    ['Casey Wren', 'Alex Tremblay', 'Taylor Voss'], ['Jamie Kerr', 'Sam Okafor', 'Morgan Diaz']]
 };
 const demoState = () => ({ ...demo, players: demo.players.map(p => ({ ...p, taken: demo.picked.filter(r => r.slice(1).includes(p.name)).length })), entered: demo.picked.map(r => r[0]),
   entries: demo.locked ? demo.picked.map(([name, ...p]) => ({ name, picks: p })) : [] });
@@ -218,18 +220,18 @@ ${p ? `<text class="jt jn" x="100" y="76" font-size="22"${fit}>${esc(nm)}</text>
 }
 
 function rail(fresh) {
-  $('rail').innerHTML = [0, 1].map(i => {
-    const p = find(picks[i]);
-    return `<button type="button" class="slot${fresh === i ? ' drop' : ''}" data-i="${i}" ${p ? `aria-label="Remove ${esc(p.name)}"` : 'disabled'}>${jersey(p, i ? 'Pick two' : 'Pick one', i)}<span>${p ? 'Tap to remove' : ''}</span></button>`;
+  $('rail').innerHTML = S.buckets.map((k, i) => {
+    const p = find(picks[k]);
+    return `<button type="button" class="slot${fresh === k ? ' drop' : ''}" data-b="${esc(k)}" ${p ? `aria-label="Remove ${esc(p.name)}"` : 'disabled'}>${jersey(p, 'Bucket ' + k, i)}<span>${p ? 'Tap to remove' : ''}</span></button>`;
   }).join('');
 }
 
 function roster() {
   const me = $('me').value;
   $('roster').querySelectorAll('.pl').forEach(b => {
-    const p = find(b.dataset.n), on = picks.includes(p.name), left = S.maxPicks - p.taken;
+    const p = find(b.dataset.n), on = picks[p.bucket] === p.name, left = S.maxPicks - p.taken;
     b.setAttribute('aria-pressed', on);
-    b.setAttribute('aria-disabled', !on && (picks.length > 1 || p.name === me || left < 1));
+    b.setAttribute('aria-disabled', !on && (p.name === me || left < 1));
     b.querySelector('small').textContent = p.name === me ? 'You' : left < 1 ? 'Full' : `${left} left`;
   });
 }
@@ -238,15 +240,15 @@ function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad
 
 function drawOpen() {
   const when = S.lockAt && new Date(S.lockAt).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Etc/GMT+5' }); /* Winnipeg is UTC-5 all year since 2026; older phones may not know */
-  $('title').textContent = 'Pick two teammates';
+  $('title').textContent = 'Pick one from each bucket';
   $('sub').textContent = (when ? `Picks lock ${when}, Winnipeg time. ` : '') + `First come, first served: each player can be picked ${S.maxPicks} times. Who you picked stays hidden until picks lock.`;
   const d = store.get(), me = $('me').value || d.me || '';
-  if (!picks.length) picks = (d.picks || []).filter(find).slice(0, 2);
-  picks = picks.filter(find);
+  const kept = Object.values(picks).length ? picks : d.picks || {};
+  picks = {};
+  for (const n of Object.values(kept)) if (S.buckets.includes(find(n)?.bucket)) picks[find(n).bucket] = n;
   $('me').innerHTML = '<option value="">Choose your name</option>' + [...S.players].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
   $('me').value = find(me) ? me : '';
-  $('roster').innerHTML = S.players.map(p => `<button type="button" class="pl" data-n="${esc(p.name)}"><b>${esc(p.number)}</b><span>${esc(p.name)}<i>${esc(POS[p.pos] || p.pos)}</i></span><small></small></button>`).join('')
-    || '<p>No one is on the roster yet. Add names to the Roster tab of the sheet.</p>';
+  $('roster').innerHTML = S.buckets.map(k => `<h3>Bucket ${esc(k)}</h3><div class="roster" role="group" aria-label="Bucket ${esc(k)}">` + S.players.filter(p => p.bucket === k).map(p => `<button type="button" class="pl" data-n="${esc(p.name)}"><b>${esc(p.number)}</b><span>${esc(p.name)}<i>${esc(POS[p.pos] || p.pos)}</i></span><small></small></button>`).join('') + '</div>').join('');
   rail(); roster();
   const no = S.players.filter(p => !S.entered.includes(p.name)).map(p => p.name), yes = S.players.length - no.length;
   $('in-h').textContent = `${yes} of ${S.players.length} have picked`;
@@ -255,7 +257,7 @@ function drawOpen() {
 }
 
 function drawLocked() {
-  const rows = S.entries.map(e => ({ ...e, pts: e.picks.map(n => score(find(n))) })).map(e => ({ ...e, total: e.pts[0] + e.pts[1] }))
+  const rows = S.entries.map(e => ({ ...e, pts: e.picks.map(n => score(find(n))) })).map(e => ({ ...e, total: e.pts.reduce((a, b) => a + b, 0) }))
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   rows.forEach(r => { r.rank = 1 + rows.filter(o => o.total > r.total).length; });
   const top = rows.filter(r => r.rank === 1), played = S.players.some(p => Object.values(p.stats).some(Boolean));
@@ -286,12 +288,18 @@ function draw(state) {
   S = Array.isArray(state.scoring) ? state : { ...state, scoring: RULES, players: state.players.map(p => ({ ...p, stats: {} })) };
   $('team').textContent = S.team === 'Our team' ? 'Mid-season fantasy' : S.team + ' mid-season fantasy';
   document.title = S.team === 'Our team' ? 'Team fantasy' : S.team + ' fantasy';
-  for (const id of ['open', 'in']) $(id).hidden = S.locked;
+  const ready = S.buckets?.length > 0;
+  for (const id of ['open', 'in']) $(id).hidden = S.locked || !ready;
   for (const id of ['stand', 'players']) $(id).hidden = !S.locked;
   $('rules').hidden = false;
-  $('cap').textContent = `You can't pick yourself. Each player can be picked ${S.maxPicks} times, first come, first served.`;
+  $('cap').textContent = `Pick one player from each bucket. You can't pick yourself. Each player can be picked ${S.maxPicks} times, first come, first served.`;
   $('pts').innerHTML = S.scoring.map(({ label, points: v }) => `<div class="${v < 0 ? 'neg' : ''}"><dt>${esc(label)}</dt><dd>${v > 0 ? '+' : ''}${num(v)}</dd></div>`).join('');
-  S.locked ? drawLocked() : drawOpen();
+  if (S.locked) drawLocked();
+  else if (ready) drawOpen();
+  else {
+    $('title').textContent = 'Picks open soon';
+    $('sub').textContent = 'The buckets are still being set up. Check back shortly.';
+  }
   clearTimeout(timer);
   const left = S.lockAt ? new Date(S.lockAt) - Date.now() : 0;
   if (API && !S.locked && left > 0 && left < 864e5) timer = setTimeout(load, left + 2000);
@@ -311,27 +319,28 @@ async function load() {
 
 /* ---------- Actions ---------- */
 function toggle(n) {
-  const at = picks.indexOf(n);
-  if (at < 0 && n === $('me').value) return say('You can\'t pick yourself.', true);
-  if (at < 0 && find(n).taken >= S.maxPicks) return say(`${n} is full.`, true);
-  if (at < 0 && picks.length > 1) return say('You already have two. Remove one to swap.', true);
-  at < 0 ? picks.push(n) : picks.splice(at, 1);
-  say(''); rail(at < 0 ? picks.length - 1 : null); roster(); draft();
+  const p = find(n), on = picks[p.bucket] === n;
+  if (!on && n === $('me').value) return say('You can\'t pick yourself.', true);
+  if (!on && p.taken >= S.maxPicks) return say(`${n} is full.`, true);
+  if (on) delete picks[p.bucket]; else picks[p.bucket] = n; /* a second tap in a bucket swaps the pick */
+  say(''); rail(on ? null : p.bucket); roster(); draft();
 }
 $('roster').addEventListener('click', e => { const b = e.target.closest('.pl'); if (b) toggle(b.dataset.n); });
-$('rail').addEventListener('click', e => { const b = e.target.closest('button.slot'); if (b && picks[b.dataset.i]) toggle(picks[b.dataset.i]); });
+$('rail').addEventListener('click', e => { const b = e.target.closest('button.slot'); if (b && picks[b.dataset.b]) toggle(picks[b.dataset.b]); });
 $('me').addEventListener('change', () => {
-  if (picks.includes($('me').value)) { picks = picks.filter(n => n !== $('me').value); rail(); }
+  const own = find($('me').value);
+  if (own && picks[own.bucket] === own.name) { delete picks[own.bucket]; rail(); }
   say(''); roster(); draft();
 });
 $('open').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('me').value, pin = $('pin').value.trim();
-  if (picks.length < 2) return say(picks.length ? 'Pick one more player.' : 'Pick two players first.', true);
+  const gap = S.buckets.find(k => !picks[k]);
+  if (gap) return say(`Pick a player from bucket ${gap}.`, true);
   if (!name) { $('me').focus(); return say('Choose your name.', true); }
   if (!/^\d{4}$/.test(pin)) { $('pin').focus(); return say('Enter a 4-digit PIN.', true); }
   $('save').disabled = true; say('Saving\u2026');
-  const sent = [...picks];
+  const sent = S.buckets.map(k => picks[k]);
   try {
     const r = await call({ name, pin, picks: sent });
     $('pin').value = ''; seen = JSON.stringify(r.state); draw(r.state);

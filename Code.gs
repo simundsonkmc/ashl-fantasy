@@ -3,7 +3,9 @@
  * Paste this whole file into Extensions > Apps Script, then run setup() once.
  *
  * Tabs it makes:
- *   Roster    one row per teammate. The columns after Position hold totals
+ *   Roster    one row per teammate. Everyone picks one player from each bucket;
+ *             leave Bucket blank for someone who can pick but can't be picked.
+ *             The columns after Bucket hold totals
  *             since the fantasy began. Add to them after each game.
  *   Settings  team name, when picks lock, and points per stat.
  *   Picks     filled in by the website. Delete a row to let someone start over.
@@ -50,8 +52,8 @@ function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss.getSheetByName('Roster')) {
     var r = ss.insertSheet('Roster');
-    r.getRange('A:C').setNumberFormat('@');
-    r.appendRow(['Name', 'Number', 'Position (Skater or Goalie)'].concat(STATS));
+    r.getRange('A:D').setNumberFormat('@');
+    r.appendRow(['Name', 'Number', 'Position (Skater or Goalie)', 'Bucket'].concat(STATS));
     r.setFrozenRows(1);
     r.setFrozenColumns(1);
     r.getRange('1:1').setFontWeight('bold');
@@ -67,8 +69,8 @@ function setup() {
   }
   if (!ss.getSheetByName('Picks')) {
     var p = ss.insertSheet('Picks');
-    p.getRange('A:D').setNumberFormat('@');
-    p.appendRow(['Name', 'Pick 1', 'Pick 2', 'PIN', 'Saved']);
+    p.getRange('A:H').setNumberFormat('@');
+    p.appendRow(['Name', 'PIN', 'Saved', 'Picks']);
     p.setFrozenRows(1);
   }
 }
@@ -79,9 +81,9 @@ function resetStats() {
   var ok = ui.alert('Reset all stats to 0?',
     'Every stat in the Roster tab becomes 0. Picks stay as they are.', ui.ButtonSet.OK_CANCEL);
   if (ok !== ui.Button.OK) return;
-  var sh = sheet_('Roster'), n = sh.getLastRow() - 1, c = sh.getLastColumn() - 3;
+  var sh = sheet_('Roster'), n = sh.getLastRow() - 1, c = sh.getLastColumn() - 4;
   if (n > 0 && c > 0) {
-    sh.getRange(2, 4, n, c).setValues(Array.from({ length: n }, function () { return Array(c).fill(0); }));
+    sh.getRange(2, 5, n, c).setValues(Array.from({ length: n }, function () { return Array(c).fill(0); }));
   }
 }
 
@@ -114,9 +116,11 @@ function savePicks_(req) {
 
   if (isLocked_(st)) throw say_('Picks are locked, so this wasn\'t saved.');
   if (names.indexOf(name) < 0) throw say_('Choose your name from the list.');
-  if (picks.length !== 2 || picks[0] === picks[1]) throw say_('Pick two different players.');
   if (picks.some(function (p) { return names.indexOf(p) < 0; })) throw say_('One of those players isn\'t on the roster any more. Refresh and pick again.');
   if (picks.indexOf(name) >= 0) throw say_('You can\'t pick yourself.');
+  var buckets = buckets_(roster), from = picks.map(function (p) { return roster[names.indexOf(p)].bucket; });
+  if (!buckets.length) throw say_('The buckets aren\'t set up yet.');
+  if (from.slice().sort(byBucket_).join('|') !== buckets.join('|')) throw say_('Pick one player from each bucket.');
   if (!/^\d{4}$/.test(pin)) throw say_('Enter a 4-digit PIN.');
 
   var sh = sheet_('Picks'), rows = sh.getDataRange().getValues(), at = 0;
@@ -127,7 +131,7 @@ function savePicks_(req) {
     var cache = CacheService.getScriptCache(), key = 'miss:' + names.indexOf(name);
     var misses = Number(cache.get(key) || 0);
     if (misses >= 8) throw say_('Too many wrong PINs for ' + name + '. Try again in an hour.');
-    var saved = ('0000' + String(rows[at - 1][3]).trim()).slice(-4);
+    var saved = ('0000' + String(rows[at - 1][1]).trim()).slice(-4);
     if (saved !== pin) {
       cache.put(key, String(misses + 1), 3600);
       throw say_('That PIN doesn\'t match the one ' + name + ' used before. Ask whoever runs the sheet if you forgot it.');
@@ -141,15 +145,28 @@ function savePicks_(req) {
   picks.forEach(function (p) {
     if ((taken['_' + p] || 0) >= st.maxPicks) throw say_(p + ' has already been picked ' + st.maxPicks + ' times. Choose someone else.');
   });
-  sh.getRange(at, 1, 1, 4).setNumberFormat('@');
-  sh.getRange(at, 1, 1, 5).setValues([[name, picks[0], picks[1], pin, now_()]]);
+  var inOrder = buckets.map(function (b) { return picks[from.indexOf(b)]; });
+  var row = [name, pin, now_()].concat(inOrder);
+  sh.getRange(at, 1, 1, row.length).setNumberFormat('@');
+  sh.getRange(at, 1, 1, row.length).setValues([row]);
+}
+
+function byBucket_(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true }); }
+function buckets_(roster) {
+  return roster.map(function (p) { return p.bucket; })
+    .filter(function (b, i, all) { return b && all.indexOf(b) === i; }).sort(byBucket_);
+}
+
+/** The players in one row of the Picks tab. */
+function picked_(r) {
+  return r.slice(3).map(function (p) { return String(p).trim(); }).filter(String);
 }
 
 /** How many people hold each player, keyed by '_' + name. */
 function counts_(rows) {
   var c = {};
   rows.forEach(function (r) {
-    [r[1], r[2]].forEach(function (p) { var k = '_' + String(p).trim(); c[k] = (c[k] || 0) + 1; });
+    picked_(r).forEach(function (p) { var k = '_' + p; c[k] = (c[k] || 0) + 1; });
   });
   return c;
 }
@@ -164,12 +181,13 @@ function state_() {
     lockAt: st.lockAt ? st.lockAt.toISOString() : null,
     locked: locked,
     maxPicks: st.maxPicks,
+    buckets: buckets_(players),
     scoring: st.scoring,
     updated: updated_(players),
     players: players.map(function (p) { p.taken = taken['_' + p.name] || 0; return p; }),
     entered: rows.map(function (r) { return String(r[0]).trim(); }),
     entries: locked ? rows.map(function (r) {
-      return { name: String(r[0]).trim(), picks: [String(r[1]).trim(), String(r[2]).trim()] };
+      return { name: String(r[0]).trim(), picks: picked_(r) };
     }) : []
   };
 }
@@ -182,8 +200,8 @@ function roster_() {
     if (!n || seen['_' + n]) return false;
     return (seen['_' + n] = true);
   }).map(function (r) {
-    var p = { name: String(r[0]).trim(), number: String(r[1]).trim(), pos: String(r[2]).trim().charAt(0).toUpperCase() || 'S', stats: {} };
-    for (var i = 3; i < stats.length; i++) if (stats[i]) p.stats[stats[i]] = Number(r[i]) || 0;
+    var p = { name: String(r[0]).trim(), number: String(r[1]).trim(), pos: String(r[2]).trim().charAt(0).toUpperCase() || 'S', bucket: String(r[3]).trim(), stats: {} };
+    for (var i = 4; i < stats.length; i++) if (stats[i]) p.stats[stats[i]] = Number(r[i]) || 0;
     return p;
   });
 }

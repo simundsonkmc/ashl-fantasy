@@ -1,6 +1,6 @@
 # ashl-fantasy
 
-A mid-season fantasy pool for one rec hockey team. Each teammate picks two players from their own roster.
+A mid-season fantasy pool for one rec hockey team. Each teammate picks one player from each bucket of their own roster.
 
 - `index.html` is the whole website. It has no build step.
 - `Code.gs` is the Google Apps Script that stores picks and stats in a Google Sheet.
@@ -20,6 +20,7 @@ A mid-season fantasy pool for one rec hockey team. Each teammate picks two playe
 
 The live rules come from the Settings tab of the sheet. Change them there and the site follows.
 
+- Players are split into buckets in the Roster tab. Everyone picks one player from each.
 - You can't pick yourself.
 - Each player can be picked 3 times, first come, first served.
 - Picks stay hidden until they lock.
