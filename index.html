@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team fantasy</title>
+<meta name="claude:search" content="A mid-season fantasy pool for one rec hockey team. Each teammate picks two players from their own roster, and the page shows the picks on hockey jerseys, then live standings, player points and the scoring rules. White ice, rink blue and red. Also a hockey pool, office pool or draft tracker.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--ice:light-dark(#ffffff,#0d1b45);--ink:light-dark(#101a38,#f2f5ff);--soft:light-dark(#4c5777,#b4c0e6);
+--line:light-dark(#cfd8ee,#2e4180);--panel:light-dark(#eaf0ff,#152759);
+--blue:#1a43bf;--red:light-dark(#c8102e,#ff6b7d);--btn:#c8102e;
+--head:"Big Shoulders Display","Arial Narrow",Impact,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ice);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+.in{max-width:1160px;margin:auto;padding-inline:max(16px,4vw)}
+h1,h2{font-family:var(--head);line-height:1.02;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,6vw,60px);font-weight:900}
+h2{font-size:32px;font-weight:800;margin-bottom:14px}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
+main :focus-visible{outline-color:var(--red)}
+.hero :focus-visible{outline-color:#fff}
+
+#preview{background:var(--panel);font-size:15px}
+#preview .in{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding-block:6px}
+#preview button{min-height:44px;padding:0 12px;border:0;background:none;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-color:transparent}
+#preview button[aria-pressed=true]{text-decoration-color:var(--red);text-decoration-thickness:3px}
+
+.hero{background:var(--blue);color:#fff;border-bottom:10px solid #c8102e}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px 40px;align-items:center;padding-top:26px}
+#team{font-family:var(--head);font-weight:800;font-size:24px;margin-bottom:22px}
+#sub{margin-top:14px;font-size:18px;max-width:34em}
+.copy{padding-bottom:26px}
+.rail{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;position:relative;align-self:end;padding-bottom:18px}
+.rail::before{content:"";position:absolute;top:9px;left:-12px;right:-12px;height:7px;border-radius:4px;background:#c4d2ff}
+.slot{position:relative;border:0;background:none;padding:0;color:#fff;text-align:center;display:block;width:100%}
+.slot svg{display:block;width:100%;max-width:250px;margin:auto;overflow:visible}
+.slot span{display:block;font-weight:600;min-height:24px}
+button.slot[disabled]{cursor:default}
+.empty .cloth{fill:none;stroke:#c4d2ff;stroke-width:2.5;stroke-dasharray:7 6}
+.empty .trim{display:none}
+.cloth{fill:#fff}.under{fill:#d9e2f8}
+.jt{font-family:var(--head);text-anchor:middle;fill:#c8102e;font-weight:900}
+.jn{fill:#1a43bf;font-weight:800}
+.empty .jt{fill:#fff}
+@media(prefers-reduced-motion:no-preference){.drop svg{animation:drop .35s cubic-bezier(.2,1.3,.5,1);transform-origin:50% 5%}
+@keyframes drop{from{transform:rotate(-7deg) translateY(-10px)}}}
+
+main .in{padding-block:36px 56px;display:grid;gap:52px}
+form{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:32px 48px;align-items:start}
+label,.lab{display:block;font-weight:600;margin-bottom:6px}
+select,input{width:100%;height:50px;border:2px solid var(--soft);border-radius:6px;background:var(--ice);padding:0 12px;font-size:17px}
+#pin{max-width:150px;letter-spacing:.2em}
+.hint{color:var(--soft);font-size:15px;margin-top:6px}
+.side{display:grid;gap:20px}
+.go{min-height:54px;border:0;border-radius:6px;background:var(--btn);color:#fff;font-weight:700;font-size:18px;padding:0 24px;width:100%}
+.go:hover{background:#a50c25}.go[disabled]{opacity:.6;cursor:wait}
+#msg{font-weight:600;min-height:24px}#msg.bad{color:var(--red)}
+.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px}
+.pl{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;min-height:56px;padding:4px 12px;border:2px solid var(--line);border-radius:6px;background:none;text-align:left;font-weight:600;overflow-wrap:anywhere}
+.pl b{font:800 30px/1 var(--head);color:var(--red);text-align:center}
+.pl i{display:block;font-style:normal;font-weight:500;font-size:14px;line-height:1.2;color:var(--soft)}
+.pl small{color:var(--soft);font-size:14px;font-weight:500}
+.pl:hover{border-color:var(--soft)}
+.pl[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.pl[aria-pressed=true] :is(b,i,small){color:#fff}
+.pl[aria-disabled=true]{opacity:.5;cursor:not-allowed}
+
+.stand{list-style:none;margin:0;padding:0;border-top:3px solid var(--red)}
+.stand li{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,2fr) 72px;gap:4px 16px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.rank{font:800 30px/1 var(--head);color:var(--soft)}
+.who{font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px}
+.two span{overflow-wrap:anywhere}.two b{margin-left:4px}
+.tot{font:900 42px/1 var(--head);text-align:right}
+.first{background:var(--panel)}.first .rank,.first .tot{color:var(--red)}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:40px;align-items:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:10px 6px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--soft)}th:first-child,td:first-child{text-align:left}
+td:first-child{font-weight:600;overflow-wrap:anywhere}td:last-child{font:800 24px/1 var(--head)}
+.pts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px 28px;margin:0}
+.pts div{display:flex;flex-direction:column-reverse;border-top:3px solid var(--line);padding-top:10px}
+.pts dd{margin:0;font:900 46px/1 var(--head)}.pts .neg dd{color:var(--red)}
+.pts dt{font-weight:600}
+.notes{margin-top:20px;max-width:66ch;color:var(--soft)}
+.names{max-width:80ch}.names+.names{margin-top:10px}
+@media(max-width:760px){
+.hero .in{grid-template-columns:minmax(0,1fr);gap:0}
+#team{margin-bottom:12px}.copy{padding-bottom:20px}
+.rail{max-width:400px;width:100%;margin:auto}
+form{grid-template-columns:minmax(0,1fr)}
+.stand li{grid-template-columns:34px minmax(0,1fr) 62px}
+.two{grid-column:2;grid-row:2;grid-template-columns:1fr}
+.tot{grid-column:3;grid-row:1/3}}
+@media(max-width:480px){.roster{grid-template-columns:1fr}th,td{padding-inline:4px}table{font-size:15px}}
+</style>
+</head>
+<body>
+<div id="preview" hidden><div class="in"><span>Preview with made-up players. Nothing here is saved.</span>
+<span><button type="button" id="pv-open" aria-pressed="true">Picks open</button><button type="button" id="pv-lock" aria-pressed="false">Picks locked</button></span></div></div>
+
+<header class="hero"><div class="in">
+<div class="copy"><p id="team">Team fantasy</p><h1 id="title">Loading the roster</h1><p id="sub" role="status"></p></div>
+<div class="rail" id="rail"></div>
+</div></header>
+
+<main><div class="in">
+<form id="open" hidden novalidate>
+<div>
+<h2 id="roster-h">Roster</h2>
+<div class="roster" id="roster" role="group" aria-labelledby="roster-h"></div>
+</div>
+<div class="side">
+<div><label for="me">Your name</label><select id="me"></select></div>
+<div><label for="pin">4-digit PIN</label><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="pin-h">
+<p class="hint" id="pin-h">First time? Make one up. You need it to change your picks. Whoever runs the sheet can see it, so don't use your bank PIN.</p></div>
+<div><button class="go" id="save">Save my picks</button><p id="msg" role="status" style="margin-top:10px"></p></div>
+</div>
+</form>
+
+<section id="in" hidden><h2 id="in-h"></h2><p class="names" id="in-yes"></p><p class="names" id="in-no"></p></section>
+
+<section id="stand" hidden><h2>Standings</h2><ol class="stand" id="rows"></ol><p class="notes" id="none"></p></section>
+
+<section id="players" hidden><div class="tables">
+<div><h2>Skater points</h2><div class="scroll"><table id="sk"></table></div></div>
+<div><h2>Goalie points</h2><div class="scroll"><table id="go"></table></div></div>
+</div></section>
+
+<section id="rules" hidden><h2>How scoring works</h2><dl class="pts" id="pts"></dl>
+<p class="notes">Your score is your two players added together. A penalty costs the same whether it's two minutes or ten. A shutout win earns both the win and the shutout points. Everyone starts at zero, and only games from here on count.</p>
+<p class="notes" id="cap"></p></section>
+</div></main>
+
+<script>
+{
+/* Paste the Google Apps Script web app URL between the quotes. If it is empty, the page runs as a preview. */
+const API = "https://script.google.com/macros/s/AKfycbzXrp3lZsETfHjzQ-QxOZWT6aQCRphNdwb5yCX8dGkTY0Yv9C8Bt-HOysEYoO8Olqyf/exec";
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const num = n => String(n).replace('-', '\u2212');
+const pt = n => num(n) + (Math.abs(n) === 1 ? ' point' : ' points');
+const POS = { F: 'Forward', D: 'Defence', G: 'Goalie' };
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('team-fantasy')) || {}; } catch { return {}; } },
+  set(v) { try { localStorage.setItem('team-fantasy', JSON.stringify(v)); } catch {} }
+};
+let S = null, picks = [], timer;
+
+/* ---------- Preview data, used only while API is empty ---------- */
+const P = (name, number, pos, G, A, PEN, W = 0, L = 0, SO = 0) => ({ name, number, pos, G, A, PEN, W, L, SO });
+const demo = {
+  team: 'Our team', locked: false, maxPicks: 3,
+  lockAt: (() => { const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(20, 0, 0, 0); return d.toISOString(); })(),
+  scoring: { G: 2, A: 1, PEN: -1, W: 2, L: -1, SO: 3 }, updated: new Date().toISOString(),
+  players: [P('Alex Tremblay', '9', 'F', 7, 4, 2), P('Jordan Pike', '17', 'F', 5, 8, 4), P('Sam Okafor', '22', 'F', 4, 3, 0),
+    P('Chris Lund', '88', 'F', 3, 6, 10), P('Pat Moreau', '14', 'F', 2, 2, 2), P('Devon Singh', '71', 'F', 6, 1, 6),
+    P('Robin Hale', '4', 'D', 1, 7, 4), P('Casey Wren', '27', 'D', 2, 4, 12), P('Morgan Diaz', '55', 'D', 0, 5, 2),
+    P('Taylor Voss', '3', 'D', 1, 1, 0), P('Jamie Kerr', '31', 'G', 0, 1, 0, 5, 2, 1)],
+  picked: [['Alex Tremblay', 'Jordan Pike', 'Jamie Kerr'], ['Jordan Pike', 'Alex Tremblay', 'Sam Okafor'], ['Sam Okafor', 'Jamie Kerr', 'Devon Singh'],
+    ['Chris Lund', 'Taylor Voss', 'Casey Wren'], ['Pat Moreau', 'Alex Tremblay', 'Robin Hale'], ['Robin Hale', 'Jordan Pike', 'Morgan Diaz'],
+    ['Casey Wren', 'Devon Singh', 'Alex Tremblay'], ['Jamie Kerr', 'Sam Okafor', 'Chris Lund']]
+};
+const demoState = () => ({ ...demo, players: demo.players.map(p => ({ ...p, taken: demo.picked.filter(r => r.slice(1).includes(p.name)).length })), entered: demo.picked.map(r => r[0]),
+  entries: demo.locked ? demo.picked.map(([name, ...p]) => ({ name, picks: p })) : [] });
+
+async function call(body) {
+  if (!API) {
+    if (body) { demo.picked = demo.picked.filter(r => r[0] !== body.name); demo.picked.push([body.name, ...body.picks]); return { ok: true, state: demoState() }; }
+    return demoState();
+  }
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 30000);
+  try {
+    /* A plain-text body keeps this a simple request, which Apps Script needs. */
+    const r = await fetch(API, body ? { method: 'POST', body: JSON.stringify(body), signal: stop.signal } : { signal: stop.signal });
+    const j = await r.json();
+    if (j.error) throw Object.assign(new Error(j.error), { shown: true });
+    return j;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- Drawing ---------- */
+const score = p => p ? Object.keys(S.scoring).reduce((t, k) => t + (p[k] || 0) * S.scoring[k], 0) : 0;
+const find = n => S.players.find(p => p.name === n);
+const last = n => n.trim().split(/\s+/).pop();
+
+function jersey(p, blank, i) {
+  const id = 'c' + i, nm = p ? last(p.name) : '';
+  const body = 'M74 34Q100 48 126 34L152 44L158 96L156 214Q100 224 44 214L42 96L48 44Z';
+  const sl = 'M48 44Q26 52 20 78L4 146L34 156L46 112Z', sr = 'M152 44Q174 52 180 78L196 146L166 156L154 112Z';
+  const fit = nm.length > 7 ? ' textLength="88" lengthAdjust="spacingAndGlyphs"' : '';
+  return `<svg viewBox="0 0 200 224" aria-hidden="true" class="${p ? '' : 'empty'}">
+<path d="M100 30V20Q100 12 107 12" fill="none" stroke="#c4d2ff" stroke-width="4" stroke-linecap="round"/>
+<clipPath id="${id}"><path d="${body}"/><path d="${sl}"/><path d="${sr}"/></clipPath>
+<path class="cloth" d="${sl}"/><path class="cloth" d="${sr}"/><path class="cloth" d="${body}"/>
+<g class="trim" clip-path="url(#${id})"><path class="under" d="M156 40H200V160H157L154 112Z"/><path class="under" d="M146 100L158 96V224H140Z"/>
+<path d="M0 118L42 132L40 145L0 131ZM200 118L158 132L160 145L200 131Z" fill="#c8102e"/>
+<path d="M40 182H160V198H40Z" fill="#c8102e"/><path d="M40 201H160V206H40Z" fill="#1a43bf"/>
+<path d="M70 30Q100 56 130 30L124 28Q100 44 76 28Z" fill="#c8102e"/></g>
+${p ? `<text class="jt jn" x="100" y="76" font-size="22"${fit}>${esc(nm)}</text><text class="jt" x="100" y="166" font-size="92">${esc(p.number.slice(0, 2))}</text>`
+    : `<text class="jt" x="100" y="136" font-size="30">${esc(blank)}</text>`}</svg>`;
+}
+
+function rail(fresh) {
+  $('rail').innerHTML = [0, 1].map(i => {
+    const p = find(picks[i]);
+    return `<button type="button" class="slot${fresh === i ? ' drop' : ''}" data-i="${i}" ${p ? `aria-label="Remove ${esc(p.name)}"` : 'disabled'}>${jersey(p, i ? 'Pick two' : 'Pick one', i)}<span>${p ? 'Tap to remove' : ''}</span></button>`;
+  }).join('');
+}
+
+function roster() {
+  const me = $('me').value;
+  $('roster').querySelectorAll('.pl').forEach(b => {
+    const p = find(b.dataset.n), on = picks.includes(p.name), left = S.maxPicks - p.taken;
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-disabled', !on && (picks.length > 1 || p.name === me || left < 1));
+    b.querySelector('small').textContent = p.name === me ? 'You' : left < 1 ? 'Full' : `${left} left`;
+  });
+}
+function draft() { store.set({ me: $('me').value, picks }); }
+function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
+
+function drawOpen() {
+  const when = S.lockAt && new Date(S.lockAt).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('title').textContent = 'Pick two teammates';
+  $('sub').textContent = (when ? `Picks lock ${when}. ` : '') + `First come, first served: each player can be picked ${S.maxPicks} times. Who you picked stays hidden until picks lock.`;
+  const d = store.get(), me = $('me').value || d.me || '';
+  if (!picks.length) picks = (d.picks || []).filter(find).slice(0, 2);
+  picks = picks.filter(find);
+  $('me').innerHTML = '<option value="">Choose your name</option>' + [...S.players].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
+  $('me').value = find(me) ? me : '';
+  $('roster').innerHTML = S.players.map(p => `<button type="button" class="pl" data-n="${esc(p.name)}"><b>${esc(p.number)}</b><span>${esc(p.name)}<i>${esc(POS[p.pos] || p.pos)}</i></span><small></small></button>`).join('')
+    || '<p>No one is on the roster yet. Add names to the Roster tab of the sheet.</p>';
+  rail(); roster();
+  const no = S.players.filter(p => !S.entered.includes(p.name)).map(p => p.name), yes = S.players.length - no.length;
+  $('in-h').textContent = `${yes} of ${S.players.length} have picked`;
+  $('in-yes').textContent = yes ? 'In: ' + S.players.filter(p => S.entered.includes(p.name)).map(p => p.name).join(', ') : '';
+  $('in-no').textContent = no.length ? 'Still to pick: ' + no.join(', ') : '';
+}
+
+function drawLocked() {
+  const rows = S.entries.map(e => ({ ...e, pts: e.picks.map(n => score(find(n))) })).map(e => ({ ...e, total: e.pts[0] + e.pts[1] }))
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  rows.forEach(r => { r.rank = 1 + rows.filter(o => o.total > r.total).length; });
+  const top = rows.filter(r => r.rank === 1), played = S.players.some(p => Object.keys(S.scoring).some(k => p[k]));
+  const count = n => S.entries.filter(e => e.picks.includes(n)).length;
+  let show, cap;
+  if (played && top.length === 1) {
+    $('title').textContent = `${top[0].name} leads with ${pt(top[0].total)}`;
+    show = top[0].picks.map(find); cap = p => `${p.name}, ${pt(score(p))}`;
+  } else {
+    $('title').textContent = !rows.length ? 'Nobody made picks in time' : played ? `${top.length} tied for first with ${pt(top[0].total)}` : 'Picks are locked';
+    show = S.players.filter(p => count(p.name)).sort((a, b) => count(b.name) - count(a.name)).slice(0, 2);
+    cap = p => `${p.name}, picked by ${count(p.name)}`;
+  }
+  $('sub').textContent = played && S.updated ? 'Stats updated ' + new Date(S.updated).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) + '.'
+    : played ? '' : 'Points show up here after the next game is entered.';
+  $('rail').innerHTML = show.map((p, i) => p ? `<div class="slot">${jersey(p, '', i)}<span>${esc(cap(p))}</span></div>` : '').join('');
+  $('rows').innerHTML = rows.map(r => `<li class="${played && r.rank === 1 ? 'first' : ''}"><span class="rank">${r.rank}</span><span class="who">${esc(r.name)}</span>
+<span class="two">${r.picks.map((n, i) => `<span>${esc(n)} <b>${num(r.pts[i])}</b></span>`).join('')}</span><span class="tot">${num(r.total)}</span></li>`).join('');
+  const no = S.players.filter(p => !S.entered.includes(p.name)).map(p => p.name);
+  $('none').textContent = no.length ? 'Didn\'t pick: ' + no.join(', ') : '';
+  const table = (list, cols) => '<thead><tr><th>Player</th>' + cols.map(c => `<th>${c}</th>`).join('') + '<th>Points</th></tr></thead><tbody>' +
+    [...list].sort((a, b) => score(b) - score(a)).map(p => `<tr><td>${esc(p.name)}</td>${cols.map(c => `<td>${num(p[c])}</td>`).join('')}<td>${num(score(p))}</td></tr>`).join('') + '</tbody>';
+  $('sk').innerHTML = table(S.players.filter(p => p.pos !== 'G'), ['G', 'A', 'PEN']);
+  $('go').innerHTML = table(S.players.filter(p => p.pos === 'G'), ['W', 'L', 'SO', 'G', 'A', 'PEN']);
+}
+
+function draw(state) {
+  S = state;
+  $('team').textContent = S.team === 'Our team' ? 'Mid-season fantasy' : S.team + ' mid-season fantasy';
+  document.title = S.team === 'Our team' ? 'Team fantasy' : S.team + ' fantasy';
+  for (const id of ['open', 'in']) $(id).hidden = S.locked;
+  for (const id of ['stand', 'players']) $(id).hidden = !S.locked;
+  $('rules').hidden = false;
+  $('cap').textContent = `You can't pick yourself. Each player can be picked ${S.maxPicks} times, first come, first served.`;
+  const s = S.scoring;
+  $('pts').innerHTML = [['Goal', s.G], ['Assist', s.A], ['Penalty', s.PEN], ['Goalie win', s.W], ['Goalie loss', s.L], ['Goalie shutout', s.SO]]
+    .map(([k, v]) => `<div class="${v < 0 ? 'neg' : ''}"><dt>${k}</dt><dd>${v > 0 ? '+' : ''}${num(v)}</dd></div>`).join('');
+  S.locked ? drawLocked() : drawOpen();
+  clearTimeout(timer);
+  const left = S.lockAt ? new Date(S.lockAt) - Date.now() : 0;
+  if (API && !S.locked && left > 0 && left < 864e5) timer = setTimeout(load, left + 2000);
+}
+
+let seen = '';
+async function load() {
+  try {
+    const s = await call(), j = JSON.stringify(s);
+    if (j !== seen) { seen = j; draw(s); }
+  } catch (e) {
+    if (S) return;
+    $('title').textContent = 'The roster didn\'t load';
+    $('sub').textContent = e.shown ? e.message : 'Check your connection, then refresh the page.';
+  }
+}
+
+/* ---------- Actions ---------- */
+function toggle(n) {
+  const at = picks.indexOf(n);
+  if (at < 0 && n === $('me').value) return say('You can\'t pick yourself.', true);
+  if (at < 0 && find(n).taken >= S.maxPicks) return say(`${n} is full.`, true);
+  if (at < 0 && picks.length > 1) return say('You already have two. Remove one to swap.', true);
+  at < 0 ? picks.push(n) : picks.splice(at, 1);
+  say(''); rail(at < 0 ? picks.length - 1 : null); roster(); draft();
+}
+$('roster').addEventListener('click', e => { const b = e.target.closest('.pl'); if (b) toggle(b.dataset.n); });
+$('rail').addEventListener('click', e => { const b = e.target.closest('button.slot'); if (b && picks[b.dataset.i]) toggle(picks[b.dataset.i]); });
+$('me').addEventListener('change', () => {
+  if (picks.includes($('me').value)) { picks = picks.filter(n => n !== $('me').value); rail(); }
+  say(''); roster(); draft();
+});
+$('open').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('me').value, pin = $('pin').value.trim();
+  if (picks.length < 2) return say(picks.length ? 'Pick one more player.' : 'Pick two players first.', true);
+  if (!name) { $('me').focus(); return say('Choose your name.', true); }
+  if (!/^\d{4}$/.test(pin)) { $('pin').focus(); return say('Enter a 4-digit PIN.', true); }
+  $('save').disabled = true; say('Saving\u2026');
+  const sent = [...picks];
+  try {
+    const r = await call({ name, pin, picks: sent });
+    $('pin').value = ''; seen = JSON.stringify(r.state); draw(r.state);
+    say(`Saved: ${sent.join(' and ')}.`);
+  } catch (err) {
+    if (err.shown) await load();
+    say(err.shown ? err.message : 'That didn\'t save. Check your connection and try again.', true);
+  } finally { $('save').disabled = false; }
+});
+
+if (!API) {
+  $('preview').hidden = false;
+  const flip = v => { demo.locked = v; $('pv-open').setAttribute('aria-pressed', !v); $('pv-lock').setAttribute('aria-pressed', v); load(); };
+  $('pv-open').onclick = () => flip(false); $('pv-lock').onclick = () => flip(true);
+} else {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+}
+load();
+}
+</script>
+</body>
+</html>
