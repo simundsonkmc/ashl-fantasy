@@ -14,9 +14,9 @@ A mid-season fantasy pool for one rec hockey team. Each teammate picks one playe
 | Goal (goalie) | +50 |
 | Assist | +1 |
 | Penalty minute | -0.5 |
-| Goalie win | +2 |
+| Goalie win (not a shutout) | +2 |
 | Goalie loss | 0 |
-| Goalie shutout | +5 |
+| Goalie shutout (no win points on top) | +5 |
 
 The live rules come from the Settings tab of the sheet. Change them there and the site follows.
 

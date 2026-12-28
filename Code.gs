@@ -24,7 +24,7 @@ var SETTINGS = [
   ['Goalie goal', 50, 'G', 'Goalie'],
   ['Assist', 1, 'A', ''],
   ['Penalty minute', -0.5, 'PIM', ''],
-  ['Goalie win', 2, 'W', 'Goalie'],
+  ['Goalie win (not a shutout)', 2, 'W', 'Goalie'],
   ['Goalie loss', 0, 'L', 'Goalie'],
   ['Goalie shutout', 5, 'SO', 'Goalie']
 ];

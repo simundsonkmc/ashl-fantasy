@@ -139,7 +139,7 @@ form{grid-template-columns:minmax(0,1fr)}
 </div></section>
 
 <section id="rules" hidden><h2>How scoring works</h2><dl class="pts" id="pts"></dl>
-<p class="notes">Your score is your players added together. Every penalty minute counts, so a two-minute minor costs twice the number above. A shutout win earns both the win and the shutout points. A goalie who scores gets the goalie goal points instead of the usual goal points. Everyone starts at zero, and only games from here on count.</p>
+<p class="notes">Your score is your players added together. Every penalty minute counts, so a two-minute minor costs twice the number above. A shutout is a flat score with no win points on top, so it's listed under SO and not under W. A goalie who scores gets the goalie goal points instead of the usual goal points. Everyone starts at zero, and only games from here on count.</p>
 <p class="notes" id="cap"></p></section>
 </div></main>
 
@@ -161,7 +161,7 @@ let S = null, picks = {}, timer; /* picks: bucket name to player name */
 
 /* The live site reads its rules from the sheet. These match it, for the preview and until the script has buckets. */
 const RULES = [['Game played', .5, 'GP', ''], ['Goal', 2, 'G', 'S'], ['Goalie goal', 50, 'G', 'G'], ['Assist', 1, 'A', ''], ['Penalty minute', -.5, 'PIM', ''],
-  ['Goalie win', 2, 'W', 'G'], ['Goalie loss', 0, 'L', 'G'], ['Goalie shutout', 5, 'SO', 'G']].map(([label, points, stat, who]) => ({ label, points, stat, who }));
+  ['Goalie win (not a shutout)', 2, 'W', 'G'], ['Goalie loss', 0, 'L', 'G'], ['Goalie shutout', 5, 'SO', 'G']].map(([label, points, stat, who]) => ({ label, points, stat, who }));
 
 /* ---------- Preview data, used only while API is empty ---------- */
 const P = (name, number, pos, G, A, PIM, W = 0, L = 0, SO = 0) => ({ name, number, pos, stats: { GP: 8, G, A, PIM, W, L, SO } });
