@@ -231,9 +231,9 @@ function draft() { store.set({ me: $('me').value, picks }); }
 function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 function drawOpen() {
-  const when = S.lockAt && new Date(S.lockAt).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const when = S.lockAt && new Date(S.lockAt).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Etc/GMT+5' }); /* Winnipeg is UTC-5 all year since 2026; older phones may not know */
   $('title').textContent = 'Pick two teammates';
-  $('sub').textContent = (when ? `Picks lock ${when}. ` : '') + `First come, first served: each player can be picked ${S.maxPicks} times. Who you picked stays hidden until picks lock.`;
+  $('sub').textContent = (when ? `Picks lock ${when}, Winnipeg time. ` : '') + `First come, first served: each player can be picked ${S.maxPicks} times. Who you picked stays hidden until picks lock.`;
   const d = store.get(), me = $('me').value || d.me || '';
   if (!picks.length) picks = (d.picks || []).filter(find).slice(0, 2);
   picks = picks.filter(find);
