@@ -93,7 +93,10 @@ td:first-child{font-weight:600;overflow-wrap:anywhere}td:last-child{font:800 24p
 .pts dd{margin:0;font:900 46px/1 var(--head)}.pts .neg dd{color:var(--red)}
 .pts dt{font-weight:600}
 .notes{margin-top:20px;max-width:66ch;color:var(--soft)}
-.names{max-width:80ch}.names+.names{margin-top:10px}
+.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:26px 32px}
+.days h3{margin:0 0 6px}.days ol{list-style:none;margin:0;padding:0}
+.days li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-weight:600}
+.days time,.days small{color:var(--soft);font-weight:500;font-size:15px}.days .done small{color:var(--red);font-weight:700}
 @media(max-width:760px){
 .pts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hero .in{grid-template-columns:minmax(0,1fr);gap:0}
@@ -129,7 +132,7 @@ form{grid-template-columns:minmax(0,1fr)}
 </div>
 </form>
 
-<section id="in" hidden><h2 id="in-h"></h2><p class="names" id="in-yes"></p><p class="names" id="in-no"></p></section>
+<section id="in" hidden><h2 id="in-h"></h2><div class="days" id="order"></div></section>
 
 <section id="stand" hidden><h2>Standings</h2><ol class="stand" id="rows"></ol><p class="notes" id="none"></p></section>
 
@@ -153,6 +156,9 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const num = n => String(n).replace('-', '\u2212');
 const pt = n => num(n) + (Math.abs(n) === 1 ? ' point' : ' points');
 const POS = { F: 'Forward', D: 'Defence', G: 'Goalie', S: 'Skater' };
+const ZONE = 'Etc/GMT+5'; /* Winnipeg is UTC-5 all year since 2026; older phones may not know */
+const day = d => new Date(d).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', timeZone: ZONE });
+const clock = d => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: ZONE }).replace(':00', '');
 const store = {
   get() { try { return JSON.parse(localStorage.getItem('team-fantasy')) || {}; } catch { return {}; } },
   set(v) { try { localStorage.setItem('team-fantasy', JSON.stringify(v)); } catch {} }
@@ -173,7 +179,8 @@ const demo = {
     P('Chris Lund', '88', 'F', 3, 6, 10), P('Pat Montgomery-Reid', '', 'S', 2, 2, 2), P('Devon Singh', '71', 'F', 6, 1, 6),
     P('Robin Hale', '4', 'D', 1, 7, 4), P('Casey Wren', '27', 'D', 2, 4, 12), P('Morgan Diaz', '55', 'D', 0, 5, 2),
     P('Taylor Voss', '3', 'D', 1, 1, 0), P('Jamie Kerr', '31', 'G', 0, 1, 0, 5, 2, 1)]
-    .map(p => ({ ...p, bucket: /Trem|Pike|Oka|Singh|Lund/.test(p.name) ? '1' : '2' })),
+    .map(p => ({ ...p, bucket: /Trem|Pike|Oka|Singh|Lund/.test(p.name) ? '1' : '2' }))
+    .map((p, i) => ({ ...p, from: new Date(Date.UTC(2027, 0, 5 + (i / 6 | 0), 15 + i % 6 * 2)).toISOString() })),
   picked: [['Alex Tremblay', 'Jordan Pike', 'Jamie Kerr'], ['Jordan Pike', 'Alex Tremblay', 'Robin Hale'], ['Sam Okafor', 'Devon Singh', 'Jamie Kerr'],
     ['Chris Lund', 'Sam Okafor', 'Casey Wren'], ['Pat Montgomery-Reid', 'Alex Tremblay', 'Robin Hale'], ['Robin Hale', 'Jordan Pike', 'Morgan Diaz'],
     ['Casey Wren', 'Alex Tremblay', 'Taylor Voss'], ['Jamie Kerr', 'Sam Okafor', 'Morgan Diaz']]
@@ -239,9 +246,9 @@ function draft() { store.set({ me: $('me').value, picks }); }
 function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 function drawOpen() {
-  const when = S.lockAt && new Date(S.lockAt).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Etc/GMT+5' }); /* Winnipeg is UTC-5 all year since 2026; older phones may not know */
+  const when = S.lockAt && `${day(S.lockAt)} at ${clock(S.lockAt)}`, timed = S.players.some(p => p.from);
   $('title').textContent = 'Pick one from each bucket';
-  $('sub').textContent = (when ? `Picks lock ${when}, Winnipeg time. ` : '') + `First come, first served: each player can be picked ${S.maxPicks} times. Who you picked stays hidden until picks lock.`;
+  $('sub').textContent = (when ? `Picks lock ${when}, Winnipeg time. ` : '') + (timed ? 'You can pick once your start time comes, listed below. ' : '') + `Each player can be picked ${S.maxPicks} times, first come, first served. Who you picked stays hidden until picks lock.`;
   const d = store.get(), me = $('me').value || d.me || '';
   const kept = Object.values(picks).length ? picks : d.picks || {};
   picks = {};
@@ -250,10 +257,16 @@ function drawOpen() {
   $('me').value = find(me) ? me : '';
   $('roster').innerHTML = S.buckets.map(k => `<h3>Bucket ${esc(k)}</h3><div class="roster" role="group" aria-label="Bucket ${esc(k)}">` + S.players.filter(p => p.bucket === k).map(p => `<button type="button" class="pl" data-n="${esc(p.name)}"><b>${esc(p.number)}</b><span>${esc(p.name)}<i>${esc(POS[p.pos] || p.pos)}</i></span><small></small></button>`).join('') + '</div>').join('');
   rail(); roster();
-  const no = S.players.filter(p => !S.entered.includes(p.name)).map(p => p.name), yes = S.players.length - no.length;
-  $('in-h').textContent = `${yes} of ${S.players.length} have picked`;
-  $('in-yes').textContent = yes ? 'In: ' + S.players.filter(p => S.entered.includes(p.name)).map(p => p.name).join(', ') : '';
-  $('in-no').textContent = no.length ? 'Still to pick: ' + no.join(', ') : '';
+  $('in-h').textContent = `Pick order: ${S.players.filter(p => S.entered.includes(p.name)).length} of ${S.players.length} have picked`;
+  const days = new Map();
+  for (const p of [...S.players].sort((a, b) => new Date(a.from || 0) - new Date(b.from || 0) || a.name.localeCompare(b.name))) {
+    const k = p.from ? day(p.from) : 'Any time';
+    days.set(k, [...days.get(k) || [], p]);
+  }
+  $('order').innerHTML = [...days].map(([k, list]) => `<div><h3>${esc(k)}</h3><ol>${list.map(p => {
+    const done = S.entered.includes(p.name);
+    return `<li class="${done ? 'done' : ''}"><time>${p.from ? esc(clock(p.from)) : ''}</time><span>${esc(p.name)}</span><small>${done ? 'Picked' : ''}</small></li>`;
+  }).join('')}</ol></div>`).join('');
 }
 
 function drawLocked() {
@@ -288,7 +301,7 @@ function draw(state) {
   S = Array.isArray(state.scoring) ? state : { ...state, scoring: RULES, players: state.players.map(p => ({ ...p, stats: {} })) };
   $('team').textContent = S.team === 'Our team' ? 'Mid-season fantasy' : S.team + ' mid-season fantasy';
   document.title = S.team === 'Our team' ? 'Team fantasy' : S.team + ' fantasy';
-  const ready = S.buckets?.length > 0;
+  const ready = S.buckets?.length > 0 && S.players.every(p => 'from' in p); /* no start times means an older script */
   for (const id of ['open', 'in']) $(id).hidden = S.locked || !ready;
   for (const id of ['stand', 'players']) $(id).hidden = !S.locked;
   $('rules').hidden = false;
@@ -298,7 +311,7 @@ function draw(state) {
   else if (ready) drawOpen();
   else {
     $('title').textContent = 'Picks open soon';
-    $('sub').textContent = 'The buckets are still being set up. Check back shortly.';
+    $('sub').textContent = 'The pick order is still being set up. Check back shortly.';
   }
   clearTimeout(timer);
   const left = S.lockAt ? new Date(S.lockAt) - Date.now() : 0;
@@ -330,7 +343,8 @@ $('rail').addEventListener('click', e => { const b = e.target.closest('button.sl
 $('me').addEventListener('change', () => {
   const own = find($('me').value);
   if (own && picks[own.bucket] === own.name) { delete picks[own.bucket]; rail(); }
-  say(''); roster(); draft();
+  const wait = own?.from && new Date(own.from) > Date.now();
+  say(wait ? `${own.name} can pick from ${day(own.from)} at ${clock(own.from)}.` : ''); roster(); draft();
 });
 $('open').addEventListener('submit', async e => {
   e.preventDefault();

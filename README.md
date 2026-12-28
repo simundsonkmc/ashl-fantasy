@@ -21,6 +21,7 @@ A mid-season fantasy pool for one rec hockey team. Each teammate picks one playe
 The live rules come from the Settings tab of the sheet. Change them there and the site follows.
 
 - Players are split into buckets in the Roster tab. Everyone picks one player from each.
+- Each person can pick from the start time in the Roster tab's "Can pick from" column until picks lock.
 - You can't pick yourself.
 - Each player can be picked 3 times, first come, first served.
 - Picks stay hidden until they lock.

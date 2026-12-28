@@ -5,6 +5,8 @@
  * Tabs it makes:
  *   Roster    one row per teammate. Everyone picks one player from each bucket;
  *             leave Bucket blank for someone who can pick but can't be picked.
+ *             "Can pick from" is when that person may start picking, written like
+ *             2026-12-29 10:00 AM. Blank means any time.
  *             The columns after Bucket hold totals
  *             since the fantasy began. Add to them after each game.
  *   Settings  team name, when picks lock, and points per stat.
@@ -52,8 +54,8 @@ function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss.getSheetByName('Roster')) {
     var r = ss.insertSheet('Roster');
-    r.getRange('A:D').setNumberFormat('@');
-    r.appendRow(['Name', 'Number', 'Position (Skater or Goalie)', 'Bucket'].concat(STATS));
+    r.getRange('A:E').setNumberFormat('@');
+    r.appendRow(['Name', 'Number', 'Position (Skater or Goalie)', 'Can pick from', 'Bucket'].concat(STATS));
     r.setFrozenRows(1);
     r.setFrozenColumns(1);
     r.getRange('1:1').setFontWeight('bold');
@@ -81,9 +83,9 @@ function resetStats() {
   var ok = ui.alert('Reset all stats to 0?',
     'Every stat in the Roster tab becomes 0. Picks stay as they are.', ui.ButtonSet.OK_CANCEL);
   if (ok !== ui.Button.OK) return;
-  var sh = sheet_('Roster'), n = sh.getLastRow() - 1, c = sh.getLastColumn() - 4;
+  var sh = sheet_('Roster'), n = sh.getLastRow() - 1, c = sh.getLastColumn() - 5;
   if (n > 0 && c > 0) {
-    sh.getRange(2, 5, n, c).setValues(Array.from({ length: n }, function () { return Array(c).fill(0); }));
+    sh.getRange(2, 6, n, c).setValues(Array.from({ length: n }, function () { return Array(c).fill(0); }));
   }
 }
 
@@ -118,10 +120,14 @@ function savePicks_(req) {
   if (names.indexOf(name) < 0) throw say_('Choose your name from the list.');
   if (picks.some(function (p) { return names.indexOf(p) < 0; })) throw say_('One of those players isn\'t on the roster any more. Refresh and pick again.');
   if (picks.indexOf(name) >= 0) throw say_('You can\'t pick yourself.');
-  var buckets = buckets_(roster), from = picks.map(function (p) { return roster[names.indexOf(p)].bucket; });
+  var buckets = buckets_(roster), sides = picks.map(function (p) { return roster[names.indexOf(p)].bucket; });
   if (!buckets.length) throw say_('The buckets aren\'t set up yet.');
-  if (from.slice().sort(byBucket_).join('|') !== buckets.join('|')) throw say_('Pick one player from each bucket.');
+  if (sides.slice().sort(byBucket_).join('|') !== buckets.join('|')) throw say_('Pick one player from each bucket.');
   if (!/^\d{4}$/.test(pin)) throw say_('Enter a 4-digit PIN.');
+  var from = roster[names.indexOf(name)].from;
+  if (from && Date.now() < from.getTime()) {
+    throw say_(name + ' can pick from ' + Utilities.formatDate(from, zone_(), "EEEE, MMMM d 'at' h:mm a") + ', so this wasn\'t saved.');
+  }
 
   var sh = sheet_('Picks'), rows = sh.getDataRange().getValues(), at = 0;
   for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === name) at = i + 1;
@@ -145,7 +151,7 @@ function savePicks_(req) {
   picks.forEach(function (p) {
     if ((taken['_' + p] || 0) >= st.maxPicks) throw say_(p + ' has already been picked ' + st.maxPicks + ' times. Choose someone else.');
   });
-  var inOrder = buckets.map(function (b) { return picks[from.indexOf(b)]; });
+  var inOrder = buckets.map(function (b) { return picks[sides.indexOf(b)]; });
   var row = [name, pin, now_()].concat(inOrder);
   sh.getRange(at, 1, 1, row.length).setNumberFormat('@');
   sh.getRange(at, 1, 1, row.length).setValues([row]);
@@ -193,15 +199,17 @@ function state_() {
 }
 
 function roster_() {
-  var seen = {}, rows = sheet_('Roster').getDataRange().getValues();
+  var seen = {}, range = sheet_('Roster').getDataRange(), rows = range.getValues(), shown = range.getDisplayValues();
+  rows.forEach(function (r, i) { r[3] = shown[i][3]; });
   var stats = rows[0].map(function (h) { return String(h).trim(); });
   return rows.slice(1).filter(function (r) {
     var n = String(r[0]).trim();
     if (!n || seen['_' + n]) return false;
     return (seen['_' + n] = true);
   }).map(function (r) {
-    var p = { name: String(r[0]).trim(), number: String(r[1]).trim(), pos: String(r[2]).trim().charAt(0).toUpperCase() || 'S', bucket: String(r[3]).trim(), stats: {} };
-    for (var i = 4; i < stats.length; i++) if (stats[i]) p.stats[stats[i]] = Number(r[i]) || 0;
+    var p = { name: String(r[0]).trim(), number: String(r[1]).trim(), pos: String(r[2]).trim().charAt(0).toUpperCase() || 'S', bucket: String(r[4]).trim(),
+      from: when_(r[3], '"Can pick from" for ' + r[0] + ' in the Roster tab'), stats: {} };
+    for (var i = 5; i < stats.length; i++) if (stats[i]) p.stats[stats[i]] = Number(r[i]) || 0;
     return p;
   });
 }
@@ -220,10 +228,7 @@ function settings_() {
   sheet_('Settings').getDataRange().getDisplayValues().forEach(function (r) {
     if (r[0].trim() === 'Picks lock at') shown = r[1].trim();
   });
-  if (shown && !/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2} [AP]M$/i.test(shown)) {
-    throw say_('In the Settings tab, write "Picks lock at" like this: 2027-01-04 8:00 PM');
-  }
-  var at = shown ? Utilities.parseDate(shown.toUpperCase(), zone_(), STAMP) : null;
+  var at = when_(shown, '"Picks lock at" in the Settings tab');
   return {
     team: String(v['Team name'] || 'Our team'),
     lockAt: at,
@@ -235,6 +240,14 @@ function settings_() {
 var STAMP = 'yyyy-MM-dd h:mm a';
 function zone_() { return SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(); }
 function now_() { return Utilities.formatDate(new Date(), zone_(), STAMP); }
+
+/** Turns text such as 2027-01-04 8:00 PM into a date, or null when blank. */
+function when_(text, what) {
+  var t = String(text || '').trim().toUpperCase();
+  if (!t) return null;
+  if (!/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2} [AP]M$/.test(t)) throw say_('Write ' + what + ' like this: 2027-01-04 8:00 PM');
+  return Utilities.parseDate(t, zone_(), STAMP);
+}
 
 function isLocked_(st) { return !!st.lockAt && Date.now() >= st.lockAt.getTime(); }
 
