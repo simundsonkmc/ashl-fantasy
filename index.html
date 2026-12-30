@@ -344,7 +344,8 @@ $('me').addEventListener('change', () => {
   const own = find($('me').value);
   if (own && picks[own.bucket] === own.name) { delete picks[own.bucket]; rail(); }
   const wait = own?.from && new Date(own.from) > Date.now();
-  say(wait ? `${own.name} can pick from ${day(own.from)} at ${clock(own.from)}.` : ''); roster(); draft();
+  say(wait ? `${own.name} can pick from ${day(own.from)} at ${clock(own.from)}.`
+    : own && S.entered.includes(own.name) ? 'Your picks are already saved, so you don\'t need to do anything. To change them, choose again and use the same PIN.' : ''); roster(); draft();
 });
 $('open').addEventListener('submit', async e => {
   e.preventDefault();
